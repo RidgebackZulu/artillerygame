@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="3D Artillery Warfare - A realistic turn-based artillery combat game with drone reconnaissance and base building">
+  <title>Artillery Command - 3D Tactical Warfare</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <!-- Main 3D Canvas -->
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- HUD Overlay -->
+  <div id="hud">
+    <!-- Top Bar -->
+    <div id="top-bar">
+      <div id="gold-display">
+        <span class="icon">💰</span>
+        <span id="gold-amount">5000</span>
+      </div>
+      <div id="turn-display">
+        <span>Turn</span>
+        <span id="turn-number">1</span>
+      </div>
+      <div id="time-display">
+        <span id="game-time">06:00</span>
+        <span id="weather-icon">☀️</span>
+      </div>
+      <div id="speed-controls">
+        <button class="speed-btn active" data-speed="1">1x</button>
+        <button class="speed-btn" data-speed="2">2x</button>
+        <button class="speed-btn" data-speed="5">5x</button>
+        <button class="speed-btn" data-speed="10">10x</button>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div id="action-bar">
+      <button class="action-btn" id="btn-fire" data-action="fire">
+        <span class="action-icon">🎯</span>
+        <span>FIRE</span>
+      </button>
+      <button class="action-btn" id="btn-build" data-action="build">
+        <span class="action-icon">🏗️</span>
+        <span>BUILD</span>
+      </button>
+      <button class="action-btn" id="btn-move" data-action="move">
+        <span class="action-icon">🚛</span>
+        <span>MOVE</span>
+      </button>
+      <button class="action-btn" id="btn-drone" data-action="drone">
+        <span class="action-icon">🛸</span>
+        <span>DRONE</span>
+      </button>
+      <button class="action-btn" id="btn-intel" data-action="intel">
+        <span class="action-icon">📡</span>
+        <span>INTEL</span>
+      </button>
+      <button class="action-btn" id="btn-shop" data-action="shop">
+        <span class="action-icon">🛒</span>
+        <span>SHOP</span>
+      </button>
+      <button class="action-btn primary" id="btn-end-turn">
+        <span class="action-icon">⏭️</span>
+        <span>END TURN</span>
+      </button>
+    </div>
+
+    <!-- Fire Control System Panel -->
+    <div id="fire-control-panel" class="panel hidden">
+      <div class="panel-header">
+        <h3>🎯 FIRE CONTROL SYSTEM</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <div class="panel-content">
+        <div class="fcs-displays">
+          <div class="fcs-display">
+            <label>AZIMUTH</label>
+            <div class="digital-display" id="azimuth-display">000.0°</div>
+            <input type="range" id="azimuth-slider" min="0" max="360" value="0" step="0.1">
+          </div>
+          <div class="fcs-display">
+            <label>ELEVATION</label>
+            <div class="digital-display" id="elevation-display">45.0°</div>
+            <input type="range" id="elevation-slider" min="0" max="85" value="45" step="0.1">
+          </div>
+          <div class="fcs-display">
+            <label>CHARGE</label>
+            <div class="digital-display" id="power-display">5</div>
+            <input type="range" id="power-slider" min="1" max="7" value="5" step="1">
+          </div>
+        </div>
+        <div class="fcs-info">
+          <div class="info-row">
+            <span>RANGE:</span>
+            <span id="range-estimate">2450m</span>
+          </div>
+          <div class="info-row">
+            <span>WIND:</span>
+            <span id="wind-info">NE 5 m/s</span>
+          </div>
+          <div class="info-row">
+            <span>TARGET:</span>
+            <span id="target-info">--</span>
+          </div>
+        </div>
+        <div class="shell-selector">
+          <h4>SELECT SHELL</h4>
+          <div class="shell-options" id="shell-options">
+            <!-- Shells populated dynamically -->
+          </div>
+        </div>
+        <div class="loader-section">
+          <h4>LOADING BAY</h4>
+          <div id="loader-visual">
+            <div class="breech" id="breech">
+              <div class="breech-door" id="breech-door"></div>
+              <div class="shell-chamber" id="shell-chamber"></div>
+            </div>
+            <div class="loader-controls">
+              <button id="btn-open-breech" class="loader-btn">OPEN BREECH</button>
+              <button id="btn-load-shell" class="loader-btn" disabled>LOAD SHELL</button>
+              <button id="btn-close-breech" class="loader-btn" disabled>CLOSE BREECH</button>
+            </div>
+          </div>
+          <div id="loader-status">BREECH CLOSED - EMPTY</div>
+        </div>
+        <div class="fire-section">
+          <div class="safety-switch">
+            <label>SAFETY</label>
+            <input type="checkbox" id="safety-switch">
+            <span id="safety-label">ON</span>
+          </div>
+          <button id="fire-button" class="fire-btn" disabled>
+            🔥 FIRE 🔥
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drone Control Panel -->
+    <div id="drone-panel" class="panel hidden">
+      <div class="panel-header">
+        <h3>🛸 DRONE CONTROL</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <div class="panel-content">
+        <div class="drone-feed-container">
+          <canvas id="drone-feed"></canvas>
+          <div class="drone-overlay">
+            <div class="drone-crosshair"></div>
+            <div class="drone-info-top">
+              <span id="drone-mode">EO</span>
+              <span id="drone-zoom">1x</span>
+              <span id="drone-bearing">BRG: 000°</span>
+            </div>
+            <div class="drone-info-bottom">
+              <span id="drone-altitude">ALT: 500m</span>
+              <span id="drone-fuel">FUEL: 100%</span>
+              <span id="drone-coords">--</span>
+            </div>
+          </div>
+          <div class="drone-controls">
+            <button id="drone-eo" class="drone-mode-btn active">EO</button>
+            <button id="drone-ir" class="drone-mode-btn">IR</button>
+            <button id="drone-zoom-in" class="drone-ctrl-btn">+</button>
+            <button id="drone-zoom-out" class="drone-ctrl-btn">-</button>
+          </div>
+        </div>
+        <div class="drone-path-map">
+          <h4>FLIGHT PATH</h4>
+          <canvas id="path-map"></canvas>
+          <div class="path-controls">
+            <button id="btn-launch-drone" class="drone-action-btn">LAUNCH</button>
+            <button id="btn-recall-drone" class="drone-action-btn" disabled>RECALL</button>
+            <button id="btn-clear-path" class="drone-action-btn">CLEAR PATH</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Build Menu -->
+    <div id="build-panel" class="panel hidden">
+      <div class="panel-header">
+        <h3>🏗️ BUILD MENU</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <div class="panel-content">
+        <div class="build-categories">
+          <button class="build-cat-btn active" data-category="structures">Structures</button>
+          <button class="build-cat-btn" data-category="defenses">Defenses</button>
+          <button class="build-cat-btn" data-category="weapons">Weapons</button>
+        </div>
+        <div class="build-grid" id="build-grid">
+          <!-- Buildings populated dynamically -->
+        </div>
+        <div class="build-info" id="build-info">
+          <p>Select a building to see details</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shop Panel -->
+    <div id="shop-panel" class="panel hidden">
+      <div class="panel-header">
+        <h3>🛒 ARMORY</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <div class="panel-content">
+        <div class="shop-categories">
+          <button class="shop-cat-btn active" data-category="shells">Shells</button>
+          <button class="shop-cat-btn" data-category="drones">Drones</button>
+          <button class="shop-cat-btn" data-category="upgrades">Upgrades</button>
+        </div>
+        <div class="shop-grid" id="shop-grid">
+          <!-- Items populated dynamically -->
+        </div>
+        <div class="inventory-section">
+          <h4>INVENTORY</h4>
+          <div id="inventory-grid">
+            <!-- Inventory items -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Intel Panel (JWICS) -->
+    <div id="intel-panel" class="panel hidden">
+      <div class="panel-header">
+        <h3>📡 JWICS - INTEL CENTER</h3>
+        <button class="close-btn">&times;</button>
+      </div>
+      <div class="panel-content">
+        <div class="intel-tabs">
+          <button class="intel-tab active" data-tab="live">LIVE FEED</button>
+          <button class="intel-tab" data-tab="footage">FOOTAGE</button>
+          <button class="intel-tab" data-tab="bda">BDA REPORTS</button>
+        </div>
+        <div class="intel-content" id="intel-content">
+          <div class="intel-placeholder">
+            <p>No active drone feed</p>
+            <p>Deploy a drone to gather intel</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimap -->
+    <div id="minimap-container">
+      <canvas id="minimap"></canvas>
+      <div class="minimap-legend">
+        <span class="legend-item friendly">■ Friendly</span>
+        <span class="legend-item enemy">■ Enemy</span>
+        <span class="legend-item drone">◆ Drone</span>
+      </div>
+    </div>
+
+    <!-- Score Display -->
+    <div id="score-display">
+      <div class="score-row">
+        <span>Enemy Destroyed:</span>
+        <span id="enemy-destroyed">0</span>
+      </div>
+      <div class="score-row">
+        <span>Structures Hit:</span>
+        <span id="structures-hit">0</span>
+      </div>
+    </div>
+
+    <!-- Messages -->
+    <div id="message-log">
+      <div class="message info">Welcome to Artillery Command. Your mission: destroy the enemy base.</div>
+    </div>
+  </div>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loading-content">
+      <h1>ARTILLERY COMMAND</h1>
+      <div class="loading-bar">
+        <div class="loading-progress" id="loading-progress"></div>
+      </div>
+      <p id="loading-text">Initializing battlefield...</p>
+    </div>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="main-menu" class="hidden">
+    <div class="menu-content">
+      <h1 class="menu-title">ARTILLERY<br>COMMAND</h1>
+      <p class="menu-subtitle">3D Tactical Warfare</p>
+      <div class="menu-buttons">
+        <button id="btn-new-game" class="menu-btn">NEW CAMPAIGN</button>
+        <button id="btn-tutorial" class="menu-btn">TUTORIAL</button>
+        <button id="btn-settings" class="menu-btn">SETTINGS</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
